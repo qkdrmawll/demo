@@ -1,0 +1,33 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "WeatherDashboard", "WeatherDashboard\WeatherDashboard.csproj", "{E159ED1D-5BFC-4B19-A8C2-EABDF8689168}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{167AC0C4-6E2B-48C2-BECF-2E0FD4189DEC}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "WeatherDashboard.Tests", "tests\WeatherDashboard.Tests\WeatherDashboard.Tests.csproj", "{DCFD70BC-6614-498F-B213-4FCCAB578D2A}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{E159ED1D-5BFC-4B19-A8C2-EABDF8689168}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{E159ED1D-5BFC-4B19-A8C2-EABDF8689168}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{E159ED1D-5BFC-4B19-A8C2-EABDF8689168}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{E159ED1D-5BFC-4B19-A8C2-EABDF8689168}.Release|Any CPU.Build.0 = Release|Any CPU
+		{DCFD70BC-6614-498F-B213-4FCCAB578D2A}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{DCFD70BC-6614-498F-B213-4FCCAB578D2A}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{DCFD70BC-6614-498F-B213-4FCCAB578D2A}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{DCFD70BC-6614-498F-B213-4FCCAB578D2A}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{DCFD70BC-6614-498F-B213-4FCCAB578D2A} = {167AC0C4-6E2B-48C2-BECF-2E0FD4189DEC}
+	EndGlobalSection
+EndGlobal
