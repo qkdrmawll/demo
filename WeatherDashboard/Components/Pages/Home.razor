@@ -1,7 +1,227 @@
 ﻿@page "/"
+@rendermode InteractiveServer
+@using WeatherDashboard.Models
+@using WeatherDashboard.Services
+@inject IWeatherService WeatherService
 
-<PageTitle>Home</PageTitle>
+<PageTitle>날씨 대시보드</PageTitle>
 
-<h1>Hello, world!</h1>
+<div class="weather-dashboard">
+    <header class="dashboard-header">
+        <h1>날씨 대시보드</h1>
+        <p class="subtitle">도시 이름을 검색해 현재 날씨와 예보를 확인하세요.</p>
+    </header>
 
-Welcome to your new app.
+    <form class="search-bar" role="search" @onsubmit="SearchAsync" @onsubmit:preventDefault="true">
+        <label for="city-input" class="visually-hidden">도시 이름</label>
+        <input id="city-input"
+               name="city"
+               type="text"
+               class="search-input"
+               placeholder="예: 서울, Tokyo, London"
+               autocomplete="off"
+               aria-label="도시 이름"
+               @bind="cityInput"
+               @bind:event="oninput" />
+        <button type="submit" class="search-button" disabled="@isLoading" aria-label="검색">
+            🔍 검색
+        </button>
+    </form>
+
+    <section class="results" aria-live="polite" aria-busy="@isLoading">
+        @if (isLoading)
+        {
+            <div class="status loading" role="status">
+                <span class="spinner" aria-hidden="true"></span>
+                <span>날씨 정보를 불러오는 중…</span>
+            </div>
+        }
+        else if (errorMessage is not null)
+        {
+            <div class="status error" role="alert">
+                <span aria-hidden="true">⚠️</span>
+                <span>@errorMessage</span>
+            </div>
+        }
+        else if (forecast is not null)
+        {
+            <div class="location-name">
+                <h2>@LocationLabel</h2>
+            </div>
+
+            var current = forecast.Current;
+            <article class="current-card" aria-label="현재 날씨">
+                <div class="current-main">
+                    <span class="current-emoji" aria-hidden="true">@current.Condition.Emoji</span>
+                    <div class="current-temp-block">
+                        <span class="current-temp num">@FormatTemp(current.Temperature)</span>
+                        <span class="current-desc">@current.Condition.Description</span>
+                    </div>
+                </div>
+                <dl class="current-details">
+                    <div class="detail">
+                        <dt>체감</dt>
+                        <dd class="num">@FormatTemp(current.ApparentTemperature)</dd>
+                    </div>
+                    <div class="detail">
+                        <dt>습도</dt>
+                        <dd class="num">@current.RelativeHumidity%</dd>
+                    </div>
+                    <div class="detail">
+                        <dt>풍속</dt>
+                        <dd class="num">@FormatWind(current.WindSpeed) m/s</dd>
+                    </div>
+                </dl>
+            </article>
+
+            @if (HourlyItems.Count > 0)
+            {
+                <section class="forecast-section" aria-label="시간별 예보">
+                    <h3>시간별 예보</h3>
+                    <ul class="hourly-list">
+                        @foreach (var hour in HourlyItems)
+                        {
+                            <li class="hourly-item">
+                                <span class="hourly-time num">@hour.Time.ToString("HH:mm")</span>
+                                <span class="hourly-emoji" aria-label="@hour.Condition.Description">@hour.Condition.Emoji</span>
+                                <span class="hourly-temp num">@FormatTemp(hour.Temperature)</span>
+                                <span class="hourly-pop num">💧 @FormatPop(hour.PrecipitationProbability)</span>
+                            </li>
+                        }
+                    </ul>
+                </section>
+            }
+
+            @if (DailyItems.Count > 0)
+            {
+                <section class="forecast-section" aria-label="일별 예보">
+                    <h3>일별 예보</h3>
+                    <ul class="daily-list">
+                        @foreach (var day in DailyItems)
+                        {
+                            <li class="daily-item">
+                                <span class="daily-day">@FormatDay(day.Date)</span>
+                                <span class="daily-emoji" aria-label="@day.Condition.Description">@day.Condition.Emoji</span>
+                                <span class="daily-pop num">💧 @FormatPop(day.PrecipitationProbabilityMax)</span>
+                                <span class="daily-temps num">
+                                    <span class="temp-max">@FormatTemp(day.TemperatureMax)</span>
+                                    <span class="temp-sep">/</span>
+                                    <span class="temp-min">@FormatTemp(day.TemperatureMin)</span>
+                                </span>
+                            </li>
+                        }
+                    </ul>
+                </section>
+            }
+        }
+        else
+        {
+            <div class="status empty">
+                <span aria-hidden="true">🌤️</span>
+                <span>도시를 검색하면 날씨가 여기에 표시됩니다.</span>
+            </div>
+        }
+    </section>
+</div>
+
+@code {
+    private string cityInput = string.Empty;
+    private bool isLoading;
+    private string? errorMessage;
+    private WeatherForecast? forecast;
+
+    private string LocationLabel
+    {
+        get
+        {
+            if (forecast is null)
+            {
+                return string.Empty;
+            }
+
+            var loc = forecast.Location;
+            var parts = new List<string> { loc.Name };
+            if (!string.IsNullOrWhiteSpace(loc.Admin1) && loc.Admin1 != loc.Name)
+            {
+                parts.Add(loc.Admin1!);
+            }
+            if (!string.IsNullOrWhiteSpace(loc.Country))
+            {
+                parts.Add(loc.Country!);
+            }
+            return string.Join(", ", parts);
+        }
+    }
+
+    private IReadOnlyList<HourlyForecast> HourlyItems
+    {
+        get
+        {
+            if (forecast is null)
+            {
+                return Array.Empty<HourlyForecast>();
+            }
+
+            var now = forecast.Current.Time;
+            return forecast.Hourly
+                .Where(h => h.Time >= now)
+                .Take(8)
+                .ToList();
+        }
+    }
+
+    private IReadOnlyList<DailyForecast> DailyItems =>
+        forecast?.Daily.Take(5).ToList() ?? (IReadOnlyList<DailyForecast>)Array.Empty<DailyForecast>();
+
+    private async Task SearchAsync()
+    {
+        var city = cityInput?.Trim();
+        if (string.IsNullOrWhiteSpace(city))
+        {
+            errorMessage = "도시 이름을 입력해 주세요.";
+            forecast = null;
+            return;
+        }
+
+        isLoading = true;
+        errorMessage = null;
+
+        try
+        {
+            forecast = await WeatherService.GetForecastByCityAsync(city);
+        }
+        catch (WeatherServiceException ex)
+        {
+            forecast = null;
+            errorMessage = ex.Message;
+        }
+        catch (Exception)
+        {
+            forecast = null;
+            errorMessage = "날씨 정보를 불러오는 중 문제가 발생했습니다. 잠시 후 다시 시도해 주세요.";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private static string FormatTemp(double value) =>
+        double.IsNaN(value) ? "–" : $"{Math.Round(value)}°";
+
+    private static string FormatWind(double value) =>
+        double.IsNaN(value) ? "–" : value.ToString("0.#");
+
+    private static string FormatPop(int? probability) =>
+        probability.HasValue ? $"{probability.Value}%" : "–";
+
+    private static string FormatDay(DateOnly date)
+    {
+        var culture = new System.Globalization.CultureInfo("ko-KR");
+        if (date == DateOnly.FromDateTime(DateTime.Now))
+        {
+            return "오늘";
+        }
+        return date.ToString("M/d (ddd)", culture);
+    }
+}
