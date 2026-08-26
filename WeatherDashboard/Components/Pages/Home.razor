@@ -1,0 +1,193 @@
+@page "/"
+@rendermode InteractiveServer
+@using WeatherDashboard.Models
+@using WeatherDashboard.Services
+@inject IWeatherService WeatherService
+
+<PageTitle>날씨 대시보드</PageTitle>
+
+<div class="dashboard">
+    <header class="dashboard-header">
+        <h1>🌦️ 날씨 대시보드</h1>
+        <p class="subtitle">도시 이름을 한국어 또는 영어로 검색하세요.</p>
+    </header>
+
+    <section class="search" aria-label="도시 검색">
+        <label for="city-input" class="visually-hidden">도시 이름</label>
+        <input id="city-input"
+               type="text"
+               class="search-input"
+               placeholder="예: 서울, Tokyo, London"
+               aria-label="도시 이름"
+               @bind="_city"
+               @bind:event="oninput"
+               @onkeydown="OnKeyDown"
+               disabled="@_loading" />
+        <button class="search-button"
+                @onclick="SearchAsync"
+                disabled="@_loading"
+                aria-label="날씨 검색">
+            검색
+        </button>
+    </section>
+
+    <div class="status" role="status" aria-live="polite">
+        @if (_loading)
+        {
+            <div class="spinner" aria-label="불러오는 중">
+                <span class="spinner-circle" aria-hidden="true"></span>
+                <span>@_lastQuery 날씨를 불러오는 중…</span>
+            </div>
+        }
+    </div>
+
+    @if (!string.IsNullOrEmpty(_error))
+    {
+        <div class="error" role="alert" aria-live="assertive">
+            ⚠️ @_error
+        </div>
+    }
+
+    @if (_report is not null && !_loading)
+    {
+        var r = _report;
+        <section class="current-card" aria-label="현재 날씨">
+            <div class="current-location">
+                <h2>@r.LocationName</h2>
+                @if (!string.IsNullOrWhiteSpace(r.Admin1) || !string.IsNullOrWhiteSpace(r.Country))
+                {
+                    <span class="location-meta">@FormatLocationMeta(r)</span>
+                }
+            </div>
+            <div class="current-main">
+                <span class="current-emoji" aria-hidden="true">@r.Current.Condition.Emoji</span>
+                <div class="current-temp">
+                    <span class="temp-value num">@Round(r.Current.Temperature)°</span>
+                    <span class="condition-text">@r.Current.Condition.Description</span>
+                </div>
+            </div>
+            <dl class="current-details">
+                <div>
+                    <dt>체감</dt>
+                    <dd class="num">@Round(r.Current.ApparentTemperature)°C</dd>
+                </div>
+                <div>
+                    <dt>습도</dt>
+                    <dd class="num">@r.Current.Humidity%</dd>
+                </div>
+                <div>
+                    <dt>풍속</dt>
+                    <dd class="num">@r.Current.WindSpeed.ToString("0.#") m/s</dd>
+                </div>
+            </dl>
+        </section>
+
+        @if (r.Hourly.Count > 0)
+        {
+            <section class="forecast-section" aria-label="시간별 예보">
+                <h3>시간별 예보</h3>
+                <ul class="hourly-list">
+                    @foreach (var h in r.Hourly)
+                    {
+                        <li class="hourly-item">
+                            <span class="hourly-time num">@h.Time.ToString("HH:mm")</span>
+                            <span class="hourly-emoji" aria-hidden="true">@h.Condition.Emoji</span>
+                            <span class="visually-hidden">@h.Condition.Description</span>
+                            <span class="hourly-temp num">@Round(h.Temperature)°</span>
+                            <span class="hourly-precip num">💧@(h.PrecipitationProbability ?? 0)%</span>
+                        </li>
+                    }
+                </ul>
+            </section>
+        }
+
+        @if (r.Daily.Count > 0)
+        {
+            <section class="forecast-section" aria-label="일별 예보">
+                <h3>일별 예보</h3>
+                <ul class="daily-list">
+                    @foreach (var d in r.Daily)
+                    {
+                        <li class="daily-item">
+                            <span class="daily-day">@FormatDay(d.Date)</span>
+                            <span class="daily-emoji" aria-hidden="true">@d.Condition.Emoji</span>
+                            <span class="visually-hidden">@d.Condition.Description</span>
+                            <span class="daily-precip num">💧@(d.PrecipitationProbabilityMax ?? 0)%</span>
+                            <span class="daily-temp">
+                                <span class="temp-max num">@Round(d.TemperatureMax)°</span>
+                                <span class="temp-min num">@Round(d.TemperatureMin)°</span>
+                            </span>
+                        </li>
+                    }
+                </ul>
+            </section>
+        }
+    }
+</div>
+
+@code {
+    private string _city = string.Empty;
+    private string _lastQuery = string.Empty;
+    private bool _loading;
+    private string? _error;
+    private WeatherReport? _report;
+
+    private async Task OnKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+        {
+            await SearchAsync();
+        }
+    }
+
+    private async Task SearchAsync()
+    {
+        var query = _city?.Trim() ?? string.Empty;
+        if (string.IsNullOrEmpty(query))
+        {
+            _error = "도시 이름을 입력해 주세요.";
+            _report = null;
+            return;
+        }
+
+        _loading = true;
+        _error = null;
+        _lastQuery = query;
+        StateHasChanged();
+
+        var result = await WeatherService.GetWeatherAsync(query);
+
+        if (result.IsSuccess)
+        {
+            _report = result.Value;
+            _error = null;
+        }
+        else
+        {
+            _report = null;
+            _error = result.Error;
+        }
+
+        _loading = false;
+    }
+
+    private static int Round(double value) => (int)Math.Round(value, MidpointRounding.AwayFromZero);
+
+    private static string FormatDay(DateOnly date)
+    {
+        var culture = new System.Globalization.CultureInfo("ko-KR");
+        if (date == DateOnly.FromDateTime(DateTime.Today))
+        {
+            return "오늘";
+        }
+        return date.ToDateTime(TimeOnly.MinValue).ToString("ddd", culture);
+    }
+
+    private static string FormatLocationMeta(WeatherReport r)
+    {
+        var parts = new List<string>();
+        if (!string.IsNullOrWhiteSpace(r.Admin1)) parts.Add(r.Admin1!);
+        if (!string.IsNullOrWhiteSpace(r.Country)) parts.Add(r.Country!);
+        return string.Join(", ", parts);
+    }
+}
